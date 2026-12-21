@@ -1,0 +1,43 @@
+name: Daily Game Price DW Pipeline
+
+on:
+  schedule:
+    - cron: '0 1 * * *'   # 每天 UTC 01:00（北京时间 09:00）自动触发
+  workflow_dispatch:      # 允许在 GitHub 网页上随时手动点击运行
+
+permissions:
+  contents: write
+
+jobs:
+  run-etl:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Extract (ODS)
+        run: python src/extract.py
+
+      - name: Run Transform & DQ Checks (DIM -> DWD -> ADS)
+        run: python src/transform.py
+
+      - name: Commit daily ODS snapshots and ADS exports
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/ods data/ads_export
+          if git diff --staged --quiet; then
+            echo "No new data changes to commit."
+          else
+            git commit -m "chore(data): daily snapshot $(date -u +'%Y-%m-%d')"
+            git push
+          fi
