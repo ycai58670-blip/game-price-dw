@@ -1,0 +1,281 @@
+{
+  "captured_at_utc": "2026-12-21T12:03:49.550219+00:00",
+  "source": "historical local ODS snapshot 2026-12-21",
+  "tests": [
+    {
+      "kind": "single_deal",
+      "deal_id": "hKHWcOEZrD4DLe0gVt%2Bqh0q6I8HuZXAyZJ9KXVCUOBE%3D",
+      "game_id": "340618",
+      "url": "https://www.cheapshark.com/api/1.0/deals?id=hKHWcOEZrD4DLe0gVt%2Bqh0q6I8HuZXAyZJ9KXVCUOBE%3D",
+      "status_code": 200,
+      "body": {
+        "gameInfo": {
+          "storeID": "1",
+          "gameID": "340618",
+          "name": "Waltz and Jam",
+          "steamAppID": "2686570",
+          "salePrice": "24.10",
+          "retailPrice": "42.98",
+          "steamRatingText": "Very Positive",
+          "steamRatingPercent": "93",
+          "steamRatingCount": "515",
+          "metacriticScore": "85",
+          "metacriticLink": "/game/waltz-and-jam/",
+          "releaseDate": 1796256000,
+          "publisher": "N/A",
+          "steamworks": "1",
+          "thumb": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2686570/7314e7b13896ad8a13478dbb78ba5a7bb499da92/capsule_231x87.jpg?t=1796709170"
+        },
+        "cheaperStores": [
+          {
+            "dealID": "XrMkZnuThIEha%2FBg1A%2B7ME98vcOhCkRmuED%2BTEafmfQ%3D",
+            "storeID": "15",
+            "salePrice": "21.24",
+            "retailPrice": "24.99"
+          }
+        ],
+        "cheapestPrice": {
+          "price": "20.73",
+          "date": 1796312980
+        }
+      }
+    },
+    {
+      "kind": "single_game",
+      "deal_id": "hKHWcOEZrD4DLe0gVt%2Bqh0q6I8HuZXAyZJ9KXVCUOBE%3D",
+      "game_id": "340618",
+      "url": "https://www.cheapshark.com/api/1.0/games?id=340618",
+      "status_code": 200,
+      "body": {
+        "info": {
+          "title": "Waltz and Jam",
+          "steamAppID": "2686570",
+          "thumb": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2686570/7314e7b13896ad8a13478dbb78ba5a7bb499da92/capsule_231x87.jpg?t=1796709170"
+        },
+        "cheapestPriceEver": {
+          "price": "20.73",
+          "date": 1796312980
+        },
+        "deals": [
+          {
+            "storeID": "15",
+            "dealID": "XrMkZnuThIEha%2FBg1A%2B7ME98vcOhCkRmuED%2BTEafmfQ%3D",
+            "price": "21.24",
+            "retailPrice": "24.99",
+            "savings": "15.006002"
+          },
+          {
+            "storeID": "1",
+            "dealID": "hKHWcOEZrD4DLe0gVt%2Bqh0q6I8HuZXAyZJ9KXVCUOBE%3D",
+            "price": "24.10",
+            "retailPrice": "42.98",
+            "savings": "43.927408"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "single_deal",
+      "deal_id": "yBxLOJwsFYqBjKTd8RTl4Fkk43Hbe4%2FczotUNaRuSn8%3D",
+      "game_id": "342756",
+      "url": "https://www.cheapshark.com/api/1.0/deals?id=yBxLOJwsFYqBjKTd8RTl4Fkk43Hbe4%2FczotUNaRuSn8%3D",
+      "status_code": 200,
+      "body": {
+        "gameInfo": {
+          "storeID": "1",
+          "gameID": "342756",
+          "name": "Hoodies Squad: Alcoholypse",
+          "steamAppID": "2845310",
+          "salePrice": "12.56",
+          "retailPrice": "37.98",
+          "steamRatingText": "Mostly Positive",
+          "steamRatingPercent": "70",
+          "steamRatingCount": "144",
+          "metacriticScore": "0",
+          "metacriticLink": "/game/hoodies-squad-alcoholypse/",
+          "releaseDate": 1797379200,
+          "publisher": "N/A",
+          "steamworks": null,
+          "thumb": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2845310/2228c01cafe66238bcb4b6e2a0a138bec966eb71/capsule_231x87.jpg?t=1797433138"
+        },
+        "cheaperStores": [],
+        "cheapestPrice": {
+          "date": 0
+        }
+      }
+    },
+    {
+      "kind": "single_game",
+      "deal_id": "yBxLOJwsFYqBjKTd8RTl4Fkk43Hbe4%2FczotUNaRuSn8%3D",
+      "game_id": "342756",
+      "url": "https://www.cheapshark.com/api/1.0/games?id=342756",
+      "status_code": 200,
+      "body": {
+        "info": {
+          "title": "Hoodies Squad: Alcoholypse",
+          "steamAppID": "2845310",
+          "thumb": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2845310/2228c01cafe66238bcb4b6e2a0a138bec966eb71/capsule_231x87.jpg?t=1797433138"
+        },
+        "cheapestPriceEver": {
+          "price": "12.74",
+          "date": 1797439628
+        },
+        "deals": [
+          {
+            "storeID": "1",
+            "dealID": "yBxLOJwsFYqBjKTd8RTl4Fkk43Hbe4%2FczotUNaRuSn8%3D",
+            "price": "12.56",
+            "retailPrice": "37.98",
+            "savings": "66.929963"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "single_deal",
+      "deal_id": "FSU%2FQCeRl9oHGssyhSon5TD8FnLNOvL86BLM6LpLN00%3D",
+      "game_id": "342462",
+      "url": "https://www.cheapshark.com/api/1.0/deals?id=FSU%2FQCeRl9oHGssyhSon5TD8FnLNOvL86BLM6LpLN00%3D",
+      "status_code": 200,
+      "body": {
+        "gameInfo": {
+          "storeID": "1",
+          "gameID": "342462",
+          "name": "The Serena Villa Files",
+          "steamAppID": "4893850",
+          "salePrice": "14.48",
+          "retailPrice": "30.98",
+          "steamRatingText": "Overwhelmingly Positive",
+          "steamRatingPercent": "96",
+          "steamRatingCount": "861",
+          "metacriticScore": "0",
+          "metacriticLink": "/game/the-serena-villa-files/",
+          "releaseDate": 1797206400,
+          "publisher": "N/A",
+          "steamworks": "1",
+          "thumb": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4893850/ac448f7b8542b28815d724203ecf498873e07024/capsule_231x87_alt_assets_0.jpg?t=1797554508"
+        },
+        "cheaperStores": [],
+        "cheapestPrice": {
+          "date": 0
+        }
+      }
+    },
+    {
+      "kind": "single_game",
+      "deal_id": "FSU%2FQCeRl9oHGssyhSon5TD8FnLNOvL86BLM6LpLN00%3D",
+      "game_id": "342462",
+      "url": "https://www.cheapshark.com/api/1.0/games?id=342462",
+      "status_code": 200,
+      "body": {
+        "info": {
+          "title": "The Serena Villa Files",
+          "steamAppID": "4893850",
+          "thumb": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4893850/ac448f7b8542b28815d724203ecf498873e07024/capsule_231x87_alt_assets_0.jpg?t=1797554508"
+        },
+        "cheapestPriceEver": {
+          "price": "14.48",
+          "date": 1797621207
+        },
+        "deals": [
+          {
+            "storeID": "1",
+            "dealID": "FSU%2FQCeRl9oHGssyhSon5TD8FnLNOvL86BLM6LpLN00%3D",
+            "price": "14.48",
+            "retailPrice": "30.98",
+            "savings": "53.260168"
+          },
+          {
+            "storeID": "3",
+            "dealID": "L4aGiYhzLyxR8bQm4AnneRhGPitcvBNPkr7S2LCI0s0%3D",
+            "price": "17.99",
+            "retailPrice": "19.99",
+            "savings": "10.005003"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "batch_games",
+      "game_ids": "340618,342756,342462",
+      "url": "https://www.cheapshark.com/api/1.0/games?ids=340618%2C342756%2C342462",
+      "status_code": 200,
+      "body": {
+        "340618": {
+          "info": {
+            "title": "Waltz and Jam",
+            "steamAppID": "2686570",
+            "thumb": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2686570/7314e7b13896ad8a13478dbb78ba5a7bb499da92/capsule_231x87.jpg?t=1796709170"
+          },
+          "cheapestPriceEver": {
+            "price": "20.73",
+            "date": 1796312980
+          },
+          "deals": [
+            {
+              "storeID": "15",
+              "dealID": "XrMkZnuThIEha%2FBg1A%2B7ME98vcOhCkRmuED%2BTEafmfQ%3D",
+              "price": "21.24",
+              "retailPrice": "24.99",
+              "savings": "15.006002"
+            },
+            {
+              "storeID": "1",
+              "dealID": "hKHWcOEZrD4DLe0gVt%2Bqh0q6I8HuZXAyZJ9KXVCUOBE%3D",
+              "price": "24.10",
+              "retailPrice": "42.98",
+              "savings": "43.927408"
+            }
+          ]
+        },
+        "342462": {
+          "info": {
+            "title": "The Serena Villa Files",
+            "steamAppID": "4893850",
+            "thumb": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4893850/ac448f7b8542b28815d724203ecf498873e07024/capsule_231x87_alt_assets_0.jpg?t=1797554508"
+          },
+          "cheapestPriceEver": {
+            "price": "14.48",
+            "date": 1797621207
+          },
+          "deals": [
+            {
+              "storeID": "1",
+              "dealID": "FSU%2FQCeRl9oHGssyhSon5TD8FnLNOvL86BLM6LpLN00%3D",
+              "price": "14.48",
+              "retailPrice": "30.98",
+              "savings": "53.260168"
+            },
+            {
+              "storeID": "3",
+              "dealID": "L4aGiYhzLyxR8bQm4AnneRhGPitcvBNPkr7S2LCI0s0%3D",
+              "price": "17.99",
+              "retailPrice": "19.99",
+              "savings": "10.005003"
+            }
+          ]
+        },
+        "342756": {
+          "info": {
+            "title": "Hoodies Squad: Alcoholypse",
+            "steamAppID": "2845310",
+            "thumb": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2845310/2228c01cafe66238bcb4b6e2a0a138bec966eb71/capsule_231x87.jpg?t=1797433138"
+          },
+          "cheapestPriceEver": {
+            "price": "12.74",
+            "date": 1797439628
+          },
+          "deals": [
+            {
+              "storeID": "1",
+              "dealID": "yBxLOJwsFYqBjKTd8RTl4Fkk43Hbe4%2FczotUNaRuSn8%3D",
+              "price": "12.56",
+              "retailPrice": "37.98",
+              "savings": "66.929963"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "dealscope",
+  "version": "3.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "node scripts/prepare.mjs && vite",
+    "demo": "node scripts/prepare.mjs --demo && vite --mode demo",
+    "build": "node scripts/prepare.mjs && vite build",
+    "build:demo": "node scripts/prepare.mjs --demo && vite build --mode demo && node scripts/offline.mjs",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "echarts": "^6.1.0",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.5"
+  },
+  "private": true
+}

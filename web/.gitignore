@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-demo/
+.demo/
+.feeds/
+public/data/*.json
+*_preview.html
+*.tmp
