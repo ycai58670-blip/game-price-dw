@@ -1,0 +1,45 @@
+name: Test Hugging Face Bucket
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-bucket:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Hugging Face
+        run: python -m pip install -U huggingface_hub
+
+      - name: Test bucket connection
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET }}
+        run: |
+          set -euo pipefail
+
+          test -n "$HF_TOKEN"
+          test -n "$HF_BUCKET"
+
+          hf buckets info "$HF_BUCKET"
+
+          echo "DealScope connection test" > test.txt
+
+          hf buckets cp ./test.txt \
+            "hf://buckets/${HF_BUCKET}/test/connection.txt"
+
+          hf buckets cp \
+            "hf://buckets/${HF_BUCKET}/test/connection.txt" \
+            ./downloaded.txt
+
+          cmp test.txt downloaded.txt
+
+          echo "Bucket read/write test passed!"
