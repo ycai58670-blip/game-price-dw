@@ -9,7 +9,7 @@ from urllib.parse import unquote
 import duckdb
 import pandas as pd
 
-from extract import fetch_json
+from extract import fetch_json, RateLimitError
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 DATA_DIR = Path("data/ods")
@@ -136,8 +136,20 @@ def run_verification(max_requests: int | None = None, *, snapshot_date=None, bat
         sale_price = normal_price = None
         evidence_source = "REQUEST_FAILED"
         try:
-            payload, _ = fetch_json(DETAIL_URL, params={"id": unquote(candidate["deal_id"])})
+            payload, _ = fetch_json(
+                DETAIL_URL,
+                params={"id": unquote(candidate["deal_id"])},
+                max_retries=1,
+            )
             promotion_status, sale_price, normal_price, evidence_source = classify_detail(payload)
+        except RateLimitError as exc:
+            logging.warning(
+                "Verification stopped due to API rate limit: %s. "
+                "Remaining candidates will be retried in future runs.",
+                exc,
+            )
+            # Do not consume a verification attempt for a rate-limited candidate.
+            break
         except Exception as exc:
             request_status = "REQUEST_FAILED"
             evidence_source = type(exc).__name__

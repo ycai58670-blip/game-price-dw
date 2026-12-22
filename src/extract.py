@@ -16,16 +16,55 @@ HEADERS = {"User-Agent": "GamePriceDW-Portfolio/1.0 (contact:ycai58670@gmail.com
 DATA_DIR = Path("data/ods")
 
 
-def fetch_json(url: str, params: dict | None = None, max_retries: int = 3):
+MAX_RATE_LIMIT_WAIT_SECONDS = 60
+
+
+class RateLimitError(RuntimeError):
+    """The API is rate limited and cannot be retried within this request's budget."""
+
+
+def fetch_json(
+    url: str,
+    params: dict | None = None,
+    max_retries: int = 3,
+):
     for attempt in range(1, max_retries + 1):
-        response = requests.get(url, params=params, headers=HEADERS, timeout=20)
+        response = requests.get(
+            url,
+            params=params,
+            headers=HEADERS,
+            timeout=20,
+        )
         if response.status_code == 200:
             return response.json(), response.headers
+
         if response.status_code == 429:
-            wait_seconds = int(response.headers.get("Retry-After", 10 * attempt))
-            logging.warning("Rate limited, retrying in %s seconds", wait_seconds)
+            retry_after = response.headers.get(
+                "Retry-After", str(10 * attempt)
+            )
+            try:
+                wait_seconds = int(retry_after)
+            except (ValueError, TypeError):
+                raise RateLimitError(
+                    f"Rate limited with unsupported Retry-After: {retry_after}"
+                )
+
+            if (
+                wait_seconds > MAX_RATE_LIMIT_WAIT_SECONDS
+                or wait_seconds < 0
+                or attempt >= max_retries
+            ):
+                raise RateLimitError(
+                    f"Rate limited. Retry-After={wait_seconds}s, "
+                    f"attempt={attempt}/{max_retries}"
+                )
+
+            logging.warning(
+                "Rate limited, retrying in %s seconds", wait_seconds
+            )
             time.sleep(wait_seconds)
             continue
+
         response.raise_for_status()
     raise RuntimeError(f"Request failed after retries: {url}")
 
