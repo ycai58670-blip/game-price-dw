@@ -217,6 +217,18 @@ def build_payloads(con):
         """
     ))
 
+    # 每日有效报价数量，用于“优惠趋势”页面。
+    # history 已经过有效运行清单筛选，未观测日期不补零。
+    daily_counts = {}
+    for row in history:
+        day = row["snapshot_date"]
+        daily_counts[day] = daily_counts.get(day, 0) + 1
+
+    market["daily"] = [
+        {"snapshot_date": day, "quote_count": count}
+        for day, count in sorted(daily_counts.items())
+    ]
+
     metadata = {
         "snapshot_date": snapshot_date.isoformat(),
         "run_id": run_id,
