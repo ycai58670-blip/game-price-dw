@@ -1,0 +1,35 @@
+name: Migrate ODS to Hugging Face
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Hugging Face
+        run: pip install -U huggingface_hub
+
+      - name: Upload ODS data
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET }}
+        run: |
+          set -euo pipefail
+
+          test -d ./data/ods
+
+          hf buckets sync ./data/ods \
+            "hf://buckets/${HF_BUCKET}/ods"
