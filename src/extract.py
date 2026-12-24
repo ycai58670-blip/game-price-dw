@@ -55,6 +55,9 @@ RETRY_MAX_SECONDS = 60
 PAGE_SIZE = 60
 PAGE_INTERVAL_SECONDS = 1.5
 
+# Initial operational tolerance for identical duplicate rows (0.5%).
+MAX_DUPLICATE_RATE = 0.005
+
 # 复用 HTTP 连接
 SESSION = requests.Session()
 
@@ -461,6 +464,13 @@ def run_extract(
 
     unknown_store_count = 0
 
+    # None means the uniqueness audit was not reached.
+    unique_deal_count = None
+    duplicate_deal_count = None
+    duplicate_rate = None
+    conflicting_duplicate_count = None
+    duplicate_audit_status = "NOT_CHECKED"
+
     request_success = False
     stores_request_success = False
 
@@ -695,10 +705,57 @@ def run_extract(
                 "Missing dealID in extracted deals"
             )
 
-        if len(set(deal_ids)) != len(deal_ids):
+        # Raw ODS retains every observed row. DWD deduplicates dealID.
+        # Identical duplicates are tolerated only within the initial budget.
+        unique_deal_count = len(set(deal_ids))
+        duplicate_deal_count = len(deal_ids) - unique_deal_count
+        duplicate_rate = duplicate_deal_count / len(deal_ids)
 
+        seen_deals = {}
+        conflicting_ids = set()
+        for deal_id, deal in zip(deal_ids, deals):
+            if deal_id not in seen_deals:
+                seen_deals[deal_id] = deal
+            elif seen_deals[deal_id] != deal:
+                conflicting_ids.add(deal_id)
+
+        conflicting_duplicate_count = len(conflicting_ids)
+        duplicate_audit_status = "PASS"
+
+        logging.info(
+            "Deal uniqueness audit: raw_rows=%s, unique_deals=%s, "
+            "duplicate_rows=%s, duplicate_rate=%.4f%%, "
+            "conflicting_ids=%s",
+            len(deal_ids),
+            unique_deal_count,
+            duplicate_deal_count,
+            duplicate_rate * 100,
+            conflicting_duplicate_count,
+        )
+
+        if conflicting_duplicate_count:
+            duplicate_audit_status = "ERROR"
             raise RuntimeError(
-                "Duplicate dealID detected across pages"
+                "Conflicting duplicate dealID detected: "
+                f"count={conflicting_duplicate_count}"
+            )
+
+        if duplicate_rate > MAX_DUPLICATE_RATE:
+            duplicate_audit_status = "ERROR"
+            raise RuntimeError(
+                "Duplicate rate exceeds quality threshold: "
+                f"{duplicate_rate * 100:.4f}% > "
+                f"{MAX_DUPLICATE_RATE * 100:.4f}%"
+            )
+
+        if duplicate_deal_count:
+            duplicate_audit_status = "WARNING"
+            logging.warning(
+                "Minor identical duplicate deals: rows=%s, rate=%.4f%%. "
+                "Retaining raw ODS rows for DWD deduplication. "
+                "Snapshot coverage may be incomplete.",
+                duplicate_deal_count,
+                duplicate_rate * 100,
             )
 
         # ==========================================
@@ -849,6 +906,12 @@ def run_extract(
 
         "row_count": len(deals),
 
+        "unique_deal_count": unique_deal_count,
+        "duplicate_deal_count": duplicate_deal_count,
+        "duplicate_rate": duplicate_rate,
+        "conflicting_duplicate_count": conflicting_duplicate_count,
+        "duplicate_audit_status": duplicate_audit_status,
+
         "stores_request_success": stores_request_success,
 
         "store_count": len(known_store_ids),
@@ -867,8 +930,16 @@ def run_extract(
         "error_type": error_type,
     }])
 
-    # 保持既有 manifest 字段结构，
-    # 兼容 daily_hf.py 和数仓 SQL。
+    # Keep all existing manifest fields and add optional audit fields.
+    # Use stable nullable dtypes even when the audit was not reached.
+    for column in (
+        "unique_deal_count",
+        "duplicate_deal_count",
+        "conflicting_duplicate_count",
+    ):
+        manifest[column] = manifest[column].astype("Int64")
+
+    manifest["duplicate_rate"] = manifest["duplicate_rate"].astype("Float64")
 
     save_partition(
         manifest,
