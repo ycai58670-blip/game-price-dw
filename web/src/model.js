@@ -35,6 +35,21 @@ function isTrue(value) {
   return value === true || value === 1 || value === '1' || value === 'true'
 }
 
+// Only expose a source link when the export supplied a platform-specific URL.
+export function ratingSourceUrl(value, platform) {
+  try {
+    const u = new URL(value)
+    if (u.protocol !== 'https:' || u.username || u.password || u.port || u.search) return null
+    if (platform === 'steam' && u.hostname === 'store.steampowered.com' &&
+      /^\/app\/[1-9][0-9]*\/$/.test(u.pathname) && (!u.hash || u.hash === '#app_reviews_hash')) return u.href
+    if (platform === 'metacritic' && ['www.metacritic.com', 'metacritic.com'].includes(u.hostname) &&
+      /^\/game\/[a-zA-Z0-9][a-zA-Z0-9_-]*\/$/.test(u.pathname) && !u.hash) return u.href
+    if (platform === 'rawg' && u.hostname === 'rawg.io' &&
+      /^\/games\/[a-zA-Z0-9][a-zA-Z0-9_-]*\/?$/.test(u.pathname) && !u.hash) return u.href
+  } catch {}
+  return null
+}
+
 export function clean(row, names = {}) {
   const id = game(row)
   const sid = store(row)
@@ -78,6 +93,8 @@ export function clean(row, names = {}) {
     ratingCount: num(pick(row, 'steam_rating_count', 'rating_count', 'steamRatingCount')),
     rating: num(pick(row, 'bayesian_rating', 'bayesian_score', 'bayesian_rating_pct')),
     metacritic: num(pick(row, 'metacritic_score', 'metacriticScore')),
+    steamSourceUrl: ratingSourceUrl(row.steam_source_url, 'steam'),
+    metacriticSourceUrl: ratingSourceUrl(row.metacritic_source_url, 'metacritic'),
     scoreStore:
       pick(row, 'score_store_name', 'store_name', 'store', 'storeName') || names[sid] || sid,
     scoreDate: stamp(row),

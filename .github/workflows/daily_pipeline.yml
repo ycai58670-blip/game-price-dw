@@ -1,14 +1,25 @@
+
 name: Daily Game Price DW Pipeline
+
+# ==================================================
+# 1. 任务触发方式
+# ==================================================
 
 on:
   schedule:
-    - cron: '15 1 * * *'  # 北京时间 09:15
+    - cron: '15 1 * * *'  # 北京时间每天 09:15
+
   workflow_dispatch:
     inputs:
       dry_run:
         description: "仅测试，跳过 Bucket 写入和网站发布"
         type: boolean
         default: true
+
+
+# ==================================================
+# 2. 权限及并发控制
+# ==================================================
 
 permissions:
   contents: read
@@ -17,98 +28,463 @@ concurrency:
   group: daily-game-price-dw
   cancel-in-progress: false
 
+
+# ==================================================
+# 3. 全局运行参数
+# ==================================================
+
 env:
   TZ: Asia/Shanghai
 
+  # CheapShark 主采集最大页数
+  MAX_DEAL_PAGES: '100'
+
+  # 每个批次最多核验的退榜商品数量
+  MAX_VERIFICATION_REQUESTS: '20'
+
+  # 退榜核验时间预算，单位：秒
+  VERIFICATION_TIME_BUDGET_SECONDS: '300'
+
+  # 让 Python 日志及时输出
+  PYTHONUNBUFFERED: '1'
+
+
 jobs:
+
+  # ==================================================
+  # 4. 数据采集、数仓计算及网站构建
+  # ==================================================
+
   run-etl:
+
     if: github.ref_name == github.event.repository.default_branch
+
     runs-on: ubuntu-latest
+
     timeout-minutes: 45
+
     steps:
-      - uses: actions/checkout@v4
+
+      # ----------------------------------------------
+      # 4.1 拉取项目代码
+      # ----------------------------------------------
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+
+
+      # ----------------------------------------------
+      # 4.2 配置 Python 环境
+      # ----------------------------------------------
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
+
+      # ----------------------------------------------
+      # 4.3 安装项目依赖
+      # ----------------------------------------------
+
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt huggingface_hub
+        run: |
+          python -m pip install \
+            -r requirements.txt \
+            huggingface_hub
+
+
+      # ----------------------------------------------
+      # 4.4 恢复 Hugging Face 历史 ODS
+      # ----------------------------------------------
 
       - name: Restore historical ODS
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_BUCKET: ${{ secrets.HF_BUCKET }}
+
         run: |
           set -euo pipefail
-          : "${HF_TOKEN:?Missing HF_TOKEN}" "${HF_BUCKET:?Missing HF_BUCKET}"
+
+          : "${HF_TOKEN:?Missing HF_TOKEN}"
+          : "${HF_BUCKET:?Missing HF_BUCKET}"
+
           mkdir "$RUNNER_TEMP/history"
-          hf buckets sync "hf://buckets/$HF_BUCKET/ods" "$RUNNER_TEMP/history"
+
+          hf buckets sync \
+            "hf://buckets/$HF_BUCKET/ods" \
+            "$RUNNER_TEMP/history"
+
+
+      # ----------------------------------------------
+      # 4.5 执行每日采集与数仓计算
+      # ----------------------------------------------
 
       - name: Extract, verify missing deals, transform, check DQ and export
+        id: price_etl
+
         run: |
-          python src/daily_hf.py --history "$RUNNER_TEMP/history" --work "$RUNNER_TEMP/daily"
+          set -euo pipefail
+
+          echo "Starting daily ETL"
+          echo "MAX_DEAL_PAGES=$MAX_DEAL_PAGES"
+          echo "MAX_VERIFICATION_REQUESTS=$MAX_VERIFICATION_REQUESTS"
+          echo "VERIFICATION_TIME_BUDGET_SECONDS=$VERIFICATION_TIME_BUDGET_SECONDS"
+
+          python src/daily_hf.py \
+            --history "$RUNNER_TEMP/history" \
+            --work "$RUNNER_TEMP/daily"
+
+
+      # ----------------------------------------------
+      # 4.6 正式归档新 ODS
+      #
+      # 先上传数据文件，最后上传 manifest。
+      # 测试模式不写入 Hugging Face。
+      # ----------------------------------------------
 
       - name: Archive new ODS batch, manifest last
+
         if: github.event_name == 'schedule' || !inputs.dry_run
+
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_BUCKET: ${{ secrets.HF_BUCKET }}
+
         run: |
           set -euo pipefail
-          hf buckets sync "$RUNNER_TEMP/daily/payload" "hf://buckets/$HF_BUCKET/ods"
-          hf buckets sync "$RUNNER_TEMP/daily/commit" "hf://buckets/$HF_BUCKET/ods"
+
+          hf buckets sync \
+            "$RUNNER_TEMP/daily/payload" \
+            "hf://buckets/$HF_BUCKET/ods"
+
+          hf buckets sync \
+            "$RUNNER_TEMP/daily/commit" \
+            "hf://buckets/$HF_BUCKET/ods"
+
+
+      # ==============================================
+      # 5. RAWG 可选数据增强
+      #
+      # RAWG 异常不应阻止主价格系统更新。
+      # ==============================================
+
+      - name: Refresh RAWG metadata (optional)
+        id: rawg_refresh
+
+        if: vars.ENABLE_RAWG == 'true'
+
+        continue-on-error: true
+
+        timeout-minutes: 8
+
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET }}
+          RAWG_API_KEY: ${{ secrets.RAWG_API_KEY }}
+
+        run: |
+          set -euo pipefail
+
+          RAWG_DIR="$RUNNER_TEMP/rawg"
+
+          WEB_DATA="$RUNNER_TEMP/daily/web/public/data"
+
+          mkdir -p "$RAWG_DIR"
+
+          # 必须先恢复历史 RAWG 缓存
+          hf buckets sync \
+            "hf://buckets/$HF_BUCKET/rawg" \
+            "$RAWG_DIR"
+
+          args=()
+
+          # 加载人工核验的商品映射
+          if [ -f "$RAWG_DIR/reviewed.csv" ]; then
+
+            args+=(
+              --reviewed
+              "$RAWG_DIR/reviewed.csv"
+            )
+
+          fi
+
+          # 存在 API Key 时才执行增量刷新
+          if [ -n "${RAWG_API_KEY:-}" ]; then
+
+            args+=(
+              --refresh
+              --limit 20
+              --max-requests 80
+            )
+
+          fi
+
+          python src/enrich_rawg.py \
+            --deals "$WEB_DATA/deals.json" \
+            --cache "$RAWG_DIR/catalog.json" \
+            --output "$WEB_DATA/rawg.json" \
+            --analysis-output "$RUNNER_TEMP/daily/data/ads_export/ads_rawg_metadata_coverage.csv" \
+            "${args[@]}"
+
+
+      # ----------------------------------------------
+      # 5.1 归档 RAWG 缓存
+      #
+      # 必须满足：
+      # 1. RAWG 功能已经启用
+      # 2. RAWG 增强步骤真实成功
+      # 3. 当前不是仅测试模式
+      # ----------------------------------------------
+
+      - name: Archive RAWG cache (optional)
+
+        if: >-
+          vars.ENABLE_RAWG == 'true' &&
+          steps.rawg_refresh.outcome == 'success' &&
+          (github.event_name == 'schedule' || !inputs.dry_run)
+
+        continue-on-error: true
+
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_BUCKET: ${{ secrets.HF_BUCKET }}
+
+        run: |
+          set -euo pipefail
+
+          # 双重检查，防止上传不完整缓存
+
+          test -f \
+            "$RUNNER_TEMP/daily/web/public/data/rawg.json"
+
+          test -f \
+            "$RUNNER_TEMP/rawg/catalog.json"
+
+          hf buckets sync \
+            "$RUNNER_TEMP/rawg" \
+            "hf://buckets/$HF_BUCKET/rawg"
+
+
+      # ==============================================
+      # 6. 保存数仓分析结果与网页数据
+      # ==============================================
 
       - name: Save CSV and web JSON
+
         uses: actions/upload-artifact@v4
+
         with:
           name: dealscope-data
+
           retention-days: 7
+
           if-no-files-found: error
+
           path: |
             ${{ runner.temp }}/daily/data/ads_export/
             ${{ runner.temp }}/daily/web/public/data/
 
+
+      # ----------------------------------------------
+      # 6.1 保存数据质量报告
+      # ----------------------------------------------
+
       - name: Save quality report
+
         if: always()
+
         uses: actions/upload-artifact@v4
+
         with:
           name: quality-report
-          retention-days: 7
-          if-no-files-found: ignore
-          path: ${{ runner.temp }}/daily/data/validation/dq_report.csv
 
-      - uses: actions/setup-node@v4
+          retention-days: 30
+
+          if-no-files-found: ignore
+
+          path: |
+            ${{ runner.temp }}/daily/data/validation/dq_report.csv
+
+
+      # ==============================================
+      # 7. 构建 DealScope 前端
+      # ==============================================
+
+      - name: Set up Node.js
+
+        uses: actions/setup-node@v4
+
         with:
           node-version: '22'
+
+
       - name: Build DealScope from this run
+
         working-directory: web
+
         env:
           DEALSCOPE_DATA: ${{ runner.temp }}/daily/web/public/data
+
         run: |
+          set -euo pipefail
+
           npm ci
+
           npm run build
-      - uses: actions/upload-artifact@v4
+
+
+      # ----------------------------------------------
+      # 7.1 保存网站构建产物
+      # ----------------------------------------------
+
+      - name: Save website artifact
+
+        uses: actions/upload-artifact@v4
+
         with:
           name: dealscope-site
+
           retention-days: 7
-          path: web/dist/
+
           if-no-files-found: error
-      - uses: actions/upload-pages-artifact@v3
-        if: vars.DEPLOY_PAGES == 'true' && (github.event_name == 'schedule' || !inputs.dry_run)
+
+          path: web/dist/
+
+
+      # ----------------------------------------------
+      # 7.2 准备 GitHub Pages 发布文件
+      # ----------------------------------------------
+
+      - name: Upload GitHub Pages artifact
+
+        uses: actions/upload-pages-artifact@v3
+
+        if: >-
+          vars.DEPLOY_PAGES == 'true' &&
+          (github.event_name == 'schedule' || !inputs.dry_run)
+
         with:
           path: web/dist
 
+
+      # ==============================================
+      # 8. 失败批次审计
+      #
+      # 仅提取本次运行新增的 manifest，
+      # 不重复上传全部历史运行清单。
+      # 不写入正式 Hugging Face ODS。
+      # ==============================================
+
+      - name: Prepare failure audit
+
+        if: failure()
+
+        continue-on-error: true
+
+        run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          import os
+          import shutil
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"])
+
+          current = (
+              root / "daily" / "data" / "ods"
+              / "run_manifests"
+          )
+
+          history = (
+              root / "history"
+              / "run_manifests"
+          )
+
+          audit = root / "failure-audit"
+
+          audit.mkdir(
+              parents=True,
+              exist_ok=True,
+          )
+
+          count = 0
+
+          for file in current.rglob("*.parquet"):
+
+              relative_path = file.relative_to(current)
+
+              # 跳过从 Hugging Face 恢复的历史文件
+              if (history / relative_path).exists():
+                  continue
+
+              target = audit / relative_path
+
+              target.parent.mkdir(
+                  parents=True,
+                  exist_ok=True,
+              )
+
+              shutil.copy2(file, target)
+
+              count += 1
+
+          print(f"Failure audit manifests: {count}")
+          PY
+
+
+      # ----------------------------------------------
+      # 8.1 保存本次失败审计文件
+      # ----------------------------------------------
+
+      - name: Save extraction failure manifests
+
+        if: failure()
+
+        uses: actions/upload-artifact@v4
+
+        with:
+          name: extraction-failure-${{ github.run_id }}-${{ github.run_attempt }}
+
+          retention-days: 30
+
+          if-no-files-found: ignore
+
+          path: |
+            ${{ runner.temp }}/failure-audit/
+
+
+  # ==================================================
+  # 9. 自动发布 GitHub Pages
+  # ==================================================
+
   deploy:
+
     needs: run-etl
-    if: vars.DEPLOY_PAGES == 'true' && (github.event_name == 'schedule' || !inputs.dry_run)
+
+    if: >-
+      vars.DEPLOY_PAGES == 'true' &&
+      (github.event_name == 'schedule' || !inputs.dry_run)
+
     runs-on: ubuntu-latest
+
+    timeout-minutes: 15
+
     permissions:
       pages: write
       id-token: write
+
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
+
     steps:
-      - id: publish
+
+      - name: Deploy DealScope website
+
+        id: publish
+
         uses: actions/deploy-pages@v4

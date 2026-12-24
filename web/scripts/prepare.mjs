@@ -29,6 +29,10 @@ const read = (key, fallback) => {
   }
   return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
 }
+const readRawg = () => {
+  try { return read('rawg', null) }
+  catch { console.warn('RAWG metadata unavailable; continuing price-only build'); return null }
+}
 const source = demo
   ? sample()
   : {
@@ -37,6 +41,7 @@ const source = demo
       stores: read('stores', []),
       history: read('history', []),
       market: read('market', {}),
+      rawg: readRawg(),
     }
 const names = {}
 for (const s of array(source.stores, 'stores', 'rows', 'records', 'data'))
@@ -156,6 +161,17 @@ const index = Array.from(
     price,
   }),
 )
+// RAWG sidecar is bound to the exact price-export run; never changes ranking input.
+const rawgParts = {}
+if (source.rawg?.schema === 1 &&
+    source.rawg.snapshot_date === source.deals.snapshot_date &&
+    source.rawg.run_id === source.deals.run_id &&
+    source.rawg.run_id === source.metadata.run_id) {
+  for (const [id, item] of Object.entries(source.rawg.games || {})) {
+    if (catalog.has(id) && ['PRODUCT', 'BASE_REFERENCE'].includes(item.scope))
+      (rawgParts[shard(id)] ??= {})[id] = item
+  }
+}
 const meta = {
   demo,
   date:
@@ -165,6 +181,7 @@ const meta = {
     '日期未提供',
   names,
   offers: Object.keys(detail),
+  rawg: Object.keys(rawgParts),
   history: Object.keys(history),
   counts: [quotes.length, catalog.size, shops.size],
   points,
@@ -219,6 +236,7 @@ write('market', market)
 for (const [k, v] of Object.entries(boards)) write('ranking/' + k, v)
 for (const [k, v] of Object.entries(detail)) write('offers/' + k, v)
 for (const [k, v] of Object.entries(history)) write('history/' + k, v)
+for (const [k, v] of Object.entries(rawgParts)) write('rawg/' + k, v)
 if (demo) fs.cpSync('examples', output + '/images', { recursive: true })
 else if (fs.existsSync('public/images'))
   fs.cpSync('public/images', output + '/images', { recursive: true })

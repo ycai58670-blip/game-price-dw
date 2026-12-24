@@ -16,7 +16,7 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { feed, lookup, liveGame } from './api'
-import { money, num, shard, redirect, localMatches, keys } from './model'
+import { money, num, shard, redirect, localMatches, keys, ratingSourceUrl } from './model'
 import Trend from './Trend'
 import './style.css'
 
@@ -41,9 +41,10 @@ function useLoad(load, dep) {
 function go(path) {
   location.hash = path
 }
-function Art({ d }) {
+function Art({ d, fallback = null }) {
   const [broken, set] = useState(null)
-  const src = window.__OFFLINE__?.images?.[d.image] || d.image
+  const primary = window.__OFFLINE__?.images?.[d.image] || d.image
+  const src = !primary || broken === primary ? fallback : primary
   return (
     <div className="art">
       {src && broken !== src ? (
@@ -100,12 +101,10 @@ const names = {
   cheap: '\u4f4e\u4ef7\u597d\u7269',
   discount: '\u8d85\u503c\u6298\u6263',
 }
-const scoreHelp = '\u6309 ADS \u516c\u5f0f\u8ba1\u7b97\uff1a0.60 \u00d7 \u8d1d\u53f6\u65af\u4fee\u6b63\u597d\u8bc4\u7387 + 0.40 \u00d7 \u6298\u6263\u529b\u5ea6\u3002\u8de8\u5e97\u4ef7\u683c\u4f18\u52bf\u5355\u72ec\u5c55\u793a\uff0c\u4e0d\u52a0\u5165\u63a8\u8350\u6307\u6570\u3002\u65e0\u6709\u6548 Steam \u597d\u8bc4\u7684\u62a5\u4ef7\u4e0d\u53c2\u4e0e\u6b64\u699c\u6392\u5e8f\u3002'
 function Ranking({ home }) {
   const [key, choose] = useState(home.total ? 'score' : 'cheap')
   const [page, flip] = useState(0)
   const [cheapLimit, setCheapLimit] = useState(5)
-  const [showScoreHelp, setShowScoreHelp] = useState(false)
   const ref = useRef(null)
   const first = key === 'score' && page === 0
   const { value, failed } = useLoad(
@@ -163,11 +162,7 @@ function Ranking({ home }) {
         <div className="line headings">
           <span>{'\u6392\u540d'}</span><span>{'\u6e38\u620f'}</span><span>{'\u5546\u5e97'}</span>
           <span>{fields[0]}</span><span>{fields[1]}</span>
-          <span className="metric-heading">
-            {fields[2]}
-            {key === 'score' && <button type="button" className="help-trigger" aria-label={'\u63a8\u8350\u6307\u6570\u8bf4\u660e'} aria-expanded={showScoreHelp} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setShowScoreHelp((shown) => !shown) }}>i</button>}
-            {key === 'score' && <span className={`score-help ${showScoreHelp ? 'open' : ''}`} role="tooltip">{scoreHelp}</span>}
-          </span><i />
+          <span>{fields[2]}</span><i />
         </div>
         {list.map((d, i) => (
           <div className="line" role="link" tabIndex={0} onClick={() => go('/game/' + d.id)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); go('/game/' + d.id) } }} key={d.id}>
@@ -276,12 +271,29 @@ function History({ points, offers, names }) {
     </> : <Box>{data.length ? `${'\u76ee\u524d\u4ec5\u6709\u4e00\u6b21\u5386\u53f2\u4ef7\u683c\u89c2\u6d4b'} \u00b7 ${data[0].date} \u00b7 ${money(data[0].price)}` : '\u672c\u7ad9\u6682\u65e0\u8be5\u5546\u5e97\u7684\u5386\u53f2\u4ef7\u683c\u8bb0\u5f55\u3002'}</Box>}
   </section>
 }
+function RatingCard({ title, value, description, date, provider, channel, url, linkLabel, note }) {
+  return <span className="rating-card">
+    <small className="rating-label">{title}</small>
+    <b>{value}</b>
+    <small>{description}</small>
+    {note && <small className="rating-note">{note}</small>}
+    <small className="rating-date">{date ? String(date).slice(0, 10) + ' 采集' : '采集日期未知'}</small>
+    <small className="rating-channel">采集渠道：{channel}</small>
+    <small className="rating-source">{url
+      ? <a href={url} target="_blank" rel="noreferrer">{linkLabel} <ArrowUpRight size={13}/></a>
+      : <span>评分来源：{provider}</span>}</small>
+  </span>
+}
+
 function Detail({ home, id }) {
   const { meta } = home
   const part = shard(id)
   const loadPart = (type) => meta[type].includes(part) ? feed(type + '/' + part).then((data) => data[id] || []) : Promise.resolve([])
   const local = useLoad(() => loadPart('offers'), id)
   const history = useLoad(() => loadPart('history'), id)
+  const rawg = useLoad(() => (meta.rawg || []).includes(part)
+    ? feed('rawg/' + part).then((data) => data[id] || null)
+    : Promise.resolve(null), id).value
   const live = useLoad(() => meta.demo ? Promise.resolve(null) : liveGame(id, meta.names), id)
   const [mode, setMode] = useState('auto')
   const snapshots = useMemo(() => [...(local.value || [])].sort((a, b) => a.price - b.price), [local.value])
@@ -290,7 +302,7 @@ function Detail({ home, id }) {
   const offers = useLive ? latest.offers : snapshots
   const game = snapshots[0] || latest?.info
   const best = offers[0]
-  const snapshotRating = snapshots.find((item) => item.playerRating != null)
+  const snapshotRating = snapshots.filter((item) => item.playerRating != null && item.ratingCount > 0).sort((a,b) => b.ratingCount - a.ratingCount)[0]
   const snapshotMetacritic = snapshots.find((item) => item.metacritic != null)
   const upstreamLow = num(latest?.low?.price)
   const historyPoints = history.value || []
@@ -305,10 +317,39 @@ function Detail({ home, id }) {
   if (!game) return <>{back}<Box>{local.failed || live.failed ? '\u6682\u65f6\u65e0\u6cd5\u83b7\u53d6\u8be5\u6e38\u620f\u62a5\u4ef7\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002' : '\u6b63\u5728\u52a0\u8f7d\u62a5\u4ef7\u2026'}</Box></>
   return <>
     {back}
-    <section className="detailTop"><Art d={game}/><div><small>{game.name !== game.english ? game.english : '\u6e38\u620f\u6bd4\u4ef7'}</small><h1>{game.name}</h1><div className="cash"><b>{money(best?.price)}</b><Off v={best?.discount}/></div><p>{best ? `${best.store} \u00b7 ${useLive ? '\u5f53\u524d\u6700\u4f4e\u62a5\u4ef7' : '\u6700\u65b0\u6709\u6548\u8bb0\u5f55'}` : '\u76ee\u524d\u6ca1\u6709\u6709\u6548\u62a5\u4ef7'}</p></div></section>
-    {(snapshotRating || snapshotMetacritic) && <div className="detail-ratings">
-      {snapshotRating && <span><small>{'Steam \u73a9\u5bb6\u597d\u8bc4\u7387'}</small><b>{snapshotRating.playerRating.toFixed(0)}%</b>{snapshotRating.ratingCount != null && <small>{`${snapshotRating.ratingCount.toLocaleString()} \u6761\u8bc4\u4ef7`}</small>}<small>{`${snapshotRating.store} \u00b7 ${String(meta.date).slice(0, 10)} \u91c7\u96c6`}</small></span>}
-      {snapshotMetacritic && <span><small>{'Metacritic \u5a92\u4f53\u8bc4\u5206'}</small><b>{snapshotMetacritic.metacritic}</b><small>{`${snapshotMetacritic.store} \u00b7 ${String(meta.date).slice(0, 10)} \u91c7\u96c6`}</small></span>}
+    <section className="detailTop"><Art d={game} fallback={rawg?.scope === 'PRODUCT' ? rawg.image : null}/><div><small>{game.name !== game.english ? game.english : '\u6e38\u620f\u6bd4\u4ef7'}</small><h1>{game.name}</h1><div className="cash"><b>{money(best?.price)}</b><Off v={best?.discount}/></div><p>{best ? `${best.store} \u00b7 ${useLive ? '\u5f53\u524d\u6700\u4f4e\u62a5\u4ef7' : '\u6700\u65b0\u6709\u6548\u8bb0\u5f55'}` : '\u76ee\u524d\u6ca1\u6709\u6709\u6548\u62a5\u4ef7'}</p></div></section>
+    {(snapshotRating || snapshotMetacritic || rawg?.rating != null) && <div className="detail-ratings">
+      {snapshotRating && <RatingCard
+        title="Steam 玩家好评率"
+        value={snapshotRating.playerRating.toFixed(0) + '%'}
+        description={snapshotRating.ratingCount.toLocaleString() + ' 条评价'}
+        date={snapshotRating.scoreDate || meta.date}
+        provider="Steam" channel="CheapShark"
+        url={snapshotRating.steamSourceUrl} linkLabel="查看 Steam 评价"
+      />}
+      {snapshotMetacritic && <RatingCard
+        title="Metacritic 媒体评分" value={snapshotMetacritic.metacritic + '/100'}
+        description="媒体综合评价"
+        date={snapshotMetacritic.scoreDate || meta.date}
+        provider="Metacritic" channel="CheapShark"
+        url={snapshotMetacritic.metacriticSourceUrl} linkLabel="查看 Metacritic 评分"
+      />}
+      {rawg && rawg.rating != null && <RatingCard
+        title={rawg.scope === 'BASE_REFERENCE' ? 'RAWG 本体参考评分' : 'RAWG 玩家评分'}
+        value={rawg.rating.toFixed(2) + '/5'}
+        description={rawg.rating_count.toLocaleString() + ' 条评价'}
+        date={rawg.observed_at}
+        provider="RAWG" channel="RAWG"
+        url={ratingSourceUrl(rawg.source_url, 'rawg')} linkLabel="查看 RAWG 评价"
+        note={rawg.scope === 'BASE_REFERENCE' ? rawg.rawg_name + ' · 非当前版本独立评分' : null}
+      />}
+    </div>}
+    {rawg && <div className="rawg-info">
+      {rawg.scope === 'BASE_REFERENCE' && <small>以下为游戏本体信息：{rawg.rawg_name}</small>}
+      {rawg.genres?.length > 0 && <span>类型：{rawg.genres.join('、')}</span>}
+      {rawg.publishers?.length > 0 && <span>发行商：{rawg.publishers.join('、')}</span>}
+      {rawg.released && <span>发售日期：{rawg.released}</span>}
+      <a href={rawg.source_url} target="_blank" rel="noreferrer">数据来源：RAWG</a>
     </div>}
     {live.failed && <div className="hint">{snapshots.length ? `\u5b9e\u65f6\u67e5\u8be2\u5931\u8d25\uff0c\u663e\u793a\u622a\u81f3 ${String(meta.date).slice(0, 10)} \u7684\u6700\u65b0\u6709\u6548\u8bb0\u5f55\u3002` : '\u5b9e\u65f6\u67e5\u8be2\u5931\u8d25\uff0c\u5f53\u524d\u6ca1\u6709\u53ef\u7528\u7684\u672c\u5730\u62a5\u4ef7\u3002'}</div>}
     {!meta.demo && !live.failed && !latest && <div className="hint">{'\u6b63\u5728\u67e5\u8be2\u5404\u5546\u5e97\u62a5\u4ef7\u2026'}</div>}
@@ -317,7 +358,7 @@ function Detail({ home, id }) {
       <div><small>{'\u5f53\u524d\u6700\u4f4e\u552e\u4ef7'}</small><b>{money(best?.price)}</b><small>{best?.store || '\u2014'}</small></div>
       <div><small>{'\u8ddd\u5386\u53f2\u6700\u4f4e\u4ef7'}</small><b>{distanceFromUpstreamLow == null ? '\u2014' : money(Math.abs(distanceFromUpstreamLow))}</b><small>{upstreamLow == null ? '\u6682\u65e0\u4e0a\u6e38\u5386\u53f2\u6700\u4f4e\u4ef7' : `\u4e0a\u6e38\u5386\u53f2\u6700\u4f4e\u4ef7 ${money(upstreamLow)}`}</small></div>
       <div><small>{'\u672c\u7ad9\u8bb0\u5f55\u6700\u4f4e\u4ef7'}</small><b>{recordedLow == null ? '\u2014' : money(recordedLow)}</b><small>{recordedLowPoint ? `${recordedLowPoint.store} · ${recordedLowPoint.date} · ${historyPoints.length} \u6761\u89c2\u6d4b` : '\u6682\u65e0\u5386\u53f2\u89c2\u6d4b'}</small></div>
-      <div><small>{'\u63a8\u8350\u6307\u6570'}</small><b>{snapshotScore?.score.toFixed(1) ?? '\u2014'}</b><small>{snapshotScore ? `${'\u8bc4\u5206\u6765\u81ea'} ${snapshotScore.store} \u00b7 ${String(meta.date).slice(0, 10)}` : '\u6682\u65e0\u8bc4\u5206\u8bb0\u5f55'}</small></div>
+      <div><small>{'\u63a8\u8350\u6307\u6570'}</small><b>{snapshotScore?.score.toFixed(1) ?? '\u2014'}</b><small>{snapshotScore ? `${'\u5bf9\u5e94\u62a5\u4ef7'} ${snapshotScore.store} \u00b7 ${String(meta.date).slice(0, 10)}` : '\u6682\u65e0\u8bc4\u5206\u8bb0\u5f55'}</small></div>
     </div>
     {snapshotScore && useLive && snapshotScore.store !== best?.store && <p className="hint">{'\u63a8\u8350\u6307\u6570\u662f\u5386\u53f2\u6570\u4ed3\u8bb0\u5f55\uff0c\u5bf9\u5e94'} {snapshotScore.store} {'\u5728'} {String(meta.date).slice(0, 10)} {'\u7684\u8bc4\u5206\uff0c\u4e0d\u662f\u5f53\u524d\u6700\u4f4e\u62a5\u4ef7\u7684\u5b9e\u65f6\u8bc4\u5206\u3002'}</p>}
     <section className="panel"><div className="bar"><h2><TicketPercent/>{'\u5546\u5e97\u62a5\u4ef7'}</h2>{latest?.offers.length > 0 && snapshots.length > 0 && <div className="tabs"><button className={useLive ? 'chosen' : ''} onClick={() => setMode('auto')}>{'\u5b9e\u65f6\u6bd4\u4ef7'}</button><button className={!useLive ? 'chosen' : ''} onClick={() => setMode('snapshot')}>{'\u4e0a\u6b21\u6709\u6548\u8bb0\u5f55'}</button></div>}</div>

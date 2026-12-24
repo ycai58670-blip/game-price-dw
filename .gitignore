@@ -49,3 +49,5 @@ Thumbs.db
 # Historical backups
 data/backups/
 data/legacy_ods/
+# RAWG metadata cache (private Bucket; do not commit)
+data/rawg/

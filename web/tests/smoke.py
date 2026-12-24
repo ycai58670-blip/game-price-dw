@@ -46,13 +46,11 @@ with sync_playwright() as playwright:
             assert all(float(price.replace("$", "")) <= 1 for price in prices)
 
     tabs.first.click()
-    tooltip_button = page.locator(".help-trigger")
-    tooltip_button.hover()
-    assert page.locator(".score-help").evaluate(
-        "element => getComputedStyle(element).visibility"
-    ) == "visible"
-    tooltip_button.click()
-    assert "open" in page.locator(".score-help").get_attribute("class")
+    score_heading = page.locator(".ranking .headings").get_by_text(
+        "推荐指数", exact=True
+    )
+    score_heading.hover()
+    assert page.locator(".ranking .headings button, .ranking [role=tooltip]").count() == 0
 
     page.locator(".ranking .pages button").nth(1).click()
     page.wait_for_function(
@@ -79,5 +77,5 @@ with sync_playwright() as playwright:
 
     if os.environ.get("SHOTS"):
         page.screenshot(path=str(screenshots / "dealscope-mobile.png"), full_page=True)
-    print("PASS: production feeds, ranking tabs/paging, tooltip, search, detail fallback/history, mobile width")
+    print("PASS: production feeds, ranking tabs/paging, score header, search, detail fallback/history, mobile width")
     browser.close()

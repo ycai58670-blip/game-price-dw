@@ -9,6 +9,8 @@ from pathlib import Path
 
 import duckdb
 
+from enrich_rating_sources import enrich_sources
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
 DB_PATH = Path("data/game_price_dw.duckdb")
@@ -121,6 +123,7 @@ def build_payloads(con):
         """,
         [snapshot_date, run_id, snapshot_date, run_id],
     ))
+    enrich_sources(deals, snapshot_date, run_id)
     for deal in deals:
         app_id = deal["steam_app_id"]
         image_path = Path("web/public/images") / f"{app_id}.jpg" if app_id else None

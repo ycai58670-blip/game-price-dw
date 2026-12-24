@@ -94,3 +94,18 @@ test('redirect encoding and history bucket', () => {
   assert.equal(redirect('a%2Bb%3D'), redirect('a+b='))
   assert.equal(shard('257'), '001')
 })
+
+test('rating source URLs are independent of the quote store and reject arbitrary external URLs', async () => {
+  const { ratingSourceUrl } = await import('../src/model.js')
+  const steam = 'https://store.steampowered.com/app/123/#app_reviews_hash'
+  const meta = 'https://www.metacritic.com/game/hades/'
+  const rawg = 'https://rawg.io/games/hades'
+  const d = clean({ ...row, store_name: 'Epic Games Store', steam_source_url: steam, metacritic_source_url: meta })
+  assert.equal(d.steamSourceUrl, steam)
+  assert.equal(d.metacriticSourceUrl, meta)
+  assert.equal(ratingSourceUrl(rawg, 'rawg'), rawg)
+  assert.equal(ratingSourceUrl('https://rawg.io.evil.test/games/hades', 'rawg'), null)
+  assert.equal(ratingSourceUrl('javascript:alert(1)', 'steam'), null)
+  assert.equal(ratingSourceUrl('https://www.metacritic.com/game/hades/?redirect=evil', 'metacritic'), null)
+  assert.equal(ratingSourceUrl(undefined, 'metacritic'), null)
+})
